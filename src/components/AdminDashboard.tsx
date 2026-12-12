@@ -96,6 +96,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isAdminVerified, setIsAdminVerified] = useState<boolean>(false);
   const [checkingAdmin, setCheckingAdmin] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [adminEmailInput, setAdminEmailInput] = useState<string>('');
   const [adminPassword, setAdminPassword] = useState<string>('');
   const [showAdminPassword, setShowAdminPassword] = useState<boolean>(false);
   const [signingInEmail, setSigningInEmail] = useState<boolean>(false);
@@ -412,22 +413,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handlePasswordSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    const normalizedEmail = adminEmailInput.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setAuthError('Please enter your admin email.');
+      return;
+    }
     if (!adminPassword) {
       setAuthError('Please enter your admin password.');
       return;
     }
     setSigningInEmail(true);
     try {
-      await signInWithEmailAndPassword(auth, ADMIN_BOOTSTRAP_EMAIL, adminPassword);
+      await signInWithEmailAndPassword(auth, normalizedEmail, adminPassword);
       setAdminPassword('');
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Sign-in failed.';
       if (msg.includes('operation-not-allowed')) {
         setAuthError(
-          'Password sign-in is not turned on yet in Firebase Console. Use Google Sign-In below with admin@gnbmentor.com, or enable Email/Password in Firebase Auth Providers.'
+          'Password sign-in is not turned on yet in Firebase Console. Use Google Sign-In below with your authorized admin account, or enable Email/Password in Firebase Auth Providers.'
         );
-      } else if (msg.includes('invalid-credential') || msg.includes('wrong-password') || msg.includes('user-not-found')) {
-        setAuthError('Incorrect password or admin account not created in Email/Password auth yet. You can also use Sign in with Google below.');
+      } else if (
+        msg.includes('invalid-credential') ||
+        msg.includes('wrong-password') ||
+        msg.includes('user-not-found')
+      ) {
+        setAuthError(
+          'Incorrect email or password. You can also use Sign in with Google below.'
+        );
       } else {
         setAuthError(msg);
       }
@@ -628,7 +640,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     );
   }
 
-  // Strict Admin Login Screen (locked to admin@gnbmentor.com)
+  // Strict Admin Login Screen (admin email hidden from visitors)
   if (!user) {
     return (
       <div className="min-h-[75vh] flex items-center justify-center p-6">
@@ -643,8 +655,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           <div className="p-8 space-y-5">
             <p className="text-xs text-slate-600 leading-relaxed">
-              Only <span className="font-mono font-bold text-slate-900">{ADMIN_BOOTSTRAP_EMAIL}</span>{' '}
-              is authorized to open the backend. No other Gmail account can log in.
+              Only the authorized GNB Mentor admin account can open this backend. All other
+              accounts are blocked.
             </p>
 
             {authError && (
@@ -657,14 +669,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Admin Email + Password Form */}
             <form onSubmit={handlePasswordSignIn} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="adminEmailInput"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
                   Admin Email
                 </label>
                 <input
-                  type="email"
-                  value={ADMIN_BOOTSTRAP_EMAIL}
-                  readOnly
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-slate-100 border border-slate-300 text-sm font-mono text-slate-700 cursor-not-allowed"
+                  id="adminEmailInput"
+                  type="password"
+                  inputMode="email"
+                  autoComplete="username"
+                  value={adminEmailInput}
+                  onChange={(e) => setAdminEmailInput(e.target.value)}
+                  placeholder="••••••••@••••••"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-600"
                 />
               </div>
 
@@ -719,7 +738,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               onClick={handleGoogleSignIn}
               className="w-full py-3 px-5 rounded-xl bg-amber-400 text-slate-950 text-sm font-bold hover:bg-amber-300 transition-colors cursor-pointer"
             >
-              Sign in with Google ({ADMIN_BOOTSTRAP_EMAIL})
+              Sign in with Google
             </button>
 
             <button
@@ -748,20 +767,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {isAdminEmailUnverified ? 'Email Verification Needed' : 'Access Denied'}
           </div>
           <h1 className="text-xl font-bold text-slate-900 mb-2">
-            {isAdminEmailUnverified ? 'Verify admin@gnbmentor.com' : 'Admin Account Only'}
+            {isAdminEmailUnverified ? 'Verify Your Admin Email' : 'Admin Account Only'}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed mb-6">
             {isAdminEmailUnverified ? (
               <>
-                You signed in as <span className="font-semibold text-slate-900">{user.email}</span>
-                , but your email is not verified yet. Verify it or sign in using{' '}
-                <span className="font-semibold text-slate-900">Sign in with Google</span>.
+                Your admin email is not verified yet. Please verify your inbox link or sign in
+                using <span className="font-semibold text-slate-900">Sign in with Google</span>.
               </>
             ) : (
               <>
-                Signed in as <span className="font-semibold text-slate-900">{user.email}</span>.
-                Only <span className="font-mono font-bold">{ADMIN_BOOTSTRAP_EMAIL}</span> can open
-                this admin panel.
+                This account is not authorized. Only the GNB Mentor admin account can open this
+                panel.
               </>
             )}
           </p>
@@ -810,7 +827,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div className="rounded-2xl bg-[#0F172A] text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
         <div>
           <p className="text-xs font-semibold text-amber-400">
-            GNB Mentor Admin · {user.email}
+            GNB Mentor Admin · {showEmails && user.email ? user.email : '••••••••@••••••'}
           </p>
           <h1 className="text-2xl font-bold tracking-tight text-white mt-0.5">
             Weekly Lucky Draw &amp; CSV Console
