@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "Entry": {
+      "title": "Lucky Draw Entry",
+      "description": "A participant entry submitted through the GNB Mentor public registration form.",
+      "type": "object",
+      "properties": {
+        "firstName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Participant first name."
+        },
+        "lastName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Participant last name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Participant email address for Gemini Family Invite delivery."
+        },
+        "ticketCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Unique reference ticket code assigned to the entry."
+        },
+        "agreedTerms": {
+          "type": "boolean",
+          "description": "Confirms participant accepted all Lucky Draw Terms & Conditions."
+        },
+        "confirmedYouTubeSubscribe": {
+          "type": "boolean",
+          "description": "Confirms participant subscribed to the GNB Mentor YouTube channel."
+        },
+        "confirmedVideoShare": {
+          "type": "boolean",
+          "description": "Confirms participant shared a GNB Mentor YouTube video."
+        },
+        "confirmedFacebookLikeShare": {
+          "type": "boolean",
+          "description": "Confirms participant liked the Facebook page and liked/shared a Facebook video."
+        },
+        "isWinner": {
+          "type": "boolean",
+          "description": "Whether this participant has been selected in a draw."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was created."
+        }
+      },
+      "required": [
+        "firstName",
+        "lastName",
+        "email",
+        "ticketCode",
+        "agreedTerms",
+        "confirmedYouTubeSubscribe",
+        "confirmedVideoShare",
+        "confirmedFacebookLikeShare",
+        "isWinner",
+        "createdAt"
+      ]
+    },
+    "DrawRecord": {
+      "title": "Lucky Draw Session",
+      "description": "An official randomized winner draw executed by GNB Mentor admin.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Label for this draw round."
+        },
+        "winnerCount": {
+          "type": "integer",
+          "description": "Number of winners chosen in this draw."
+        },
+        "poolSize": {
+          "type": "integer",
+          "description": "Total eligible participants in the pool during this draw."
+        },
+        "winnerIds": {
+          "type": "array",
+          "description": "Ordered list of winning entry document IDs (bounded to max 100)."
+        },
+        "winnerNames": {
+          "type": "array",
+          "description": "Ordered list of winning participant full names."
+        },
+        "winnerEmails": {
+          "type": "array",
+          "description": "Ordered list of winning participant email addresses."
+        },
+        "winnerTickets": {
+          "type": "array",
+          "description": "Ordered list of winning ticket codes."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID that executed the draw."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the draw."
+        }
+      },
+      "required": [
+        "title",
+        "winnerCount",
+        "poolSize",
+        "winnerIds",
+        "winnerNames",
+        "winnerEmails",
+        "winnerTickets",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "CampaignConfig": {
+      "title": "Campaign Settings",
+      "description": "Publicly readable campaign configuration managed by GNB Mentor admin.",
+      "type": "object",
+      "properties": {
+        "campaignTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "prizeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "defaultWinnerCount": {
+          "type": "integer"
+        },
+        "registrationOpen": {
+          "type": "boolean"
+        },
+        "youtubeChannelUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "youtubeVideoUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "facebookPageUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "campaignTitle",
+        "prizeName",
+        "defaultWinnerCount",
+        "registrationOpen",
+        "youtubeChannelUrl",
+        "youtubeVideoUrl",
+        "facebookPageUrl",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "Admin Role Assignment",
+      "description": "Tracks authorized admin UIDs.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/Entry" },
+      "description": "Participant registration entries. Public create only (non-winner, agreed terms enforced); admin read/update/delete only."
+    },
+    "/draws/{drawId}": {
+      "schema": { "$ref": "#/entities/DrawRecord" },
+      "description": "Saved lucky draw results. Admin read/write only."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CampaignConfig" },
+      "description": "Publicly readable campaign config (settings/config); admin write only."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized administrator registry. Admin read/write only."
+    }
+  }
+}

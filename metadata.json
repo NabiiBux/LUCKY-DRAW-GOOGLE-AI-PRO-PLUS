@@ -1,0 +1,8 @@
+{
+  "name": "GNB Mentor Lucky Draw",
+  "description": "Official GNB Mentor Lucky Draw & Gemini Family Invite Giveaway portal with participant registration, CSV export, and live randomizer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

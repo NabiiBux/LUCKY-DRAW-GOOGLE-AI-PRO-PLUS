@@ -1,0 +1,226 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'admin@gnbmentor.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEntry(data) {
+      return data.keys().hasAll([
+          'firstName',
+          'lastName',
+          'email',
+          'ticketCode',
+          'agreedTerms',
+          'confirmedYouTubeSubscribe',
+          'confirmedVideoShare',
+          'confirmedFacebookLikeShare',
+          'isWinner',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'firstName',
+          'lastName',
+          'email',
+          'ticketCode',
+          'agreedTerms',
+          'confirmedYouTubeSubscribe',
+          'confirmedVideoShare',
+          'confirmedFacebookLikeShare',
+          'isWinner',
+          'createdAt'
+        ])
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 60
+        && data.lastName is string && data.lastName.size() >= 1 && data.lastName.size() <= 60
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.ticketCode is string && data.ticketCode.size() >= 4 && data.ticketCode.size() <= 24
+        && data.ticketCode.matches('^[A-Z0-9\\-]+$')
+        && data.agreedTerms is bool
+        && data.confirmedYouTubeSubscribe is bool
+        && data.confirmedVideoShare is bool
+        && data.confirmedFacebookLikeShare is bool
+        && data.isWinner is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isRegistrationOpen() {
+      return !exists(/databases/$(database)/documents/settings/config) ||
+        get(/databases/$(database)/documents/settings/config).data.registrationOpen == true;
+    }
+
+    function isValidDraw(data) {
+      return data.keys().hasAll([
+          'title',
+          'winnerCount',
+          'poolSize',
+          'winnerIds',
+          'winnerNames',
+          'winnerEmails',
+          'winnerTickets',
+          'createdBy',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'winnerCount',
+          'poolSize',
+          'winnerIds',
+          'winnerNames',
+          'winnerEmails',
+          'winnerTickets',
+          'createdBy',
+          'createdAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.winnerCount is int && data.winnerCount >= 1 && data.winnerCount <= 100
+        && data.poolSize is int && data.poolSize >= 1 && data.poolSize <= 10000
+        && data.winnerIds is list && data.winnerIds.size() >= 1 && data.winnerIds.size() <= 100 && data.winnerIds[0] is string
+        && data.winnerNames is list && data.winnerNames.size() == data.winnerIds.size() && data.winnerNames[0] is string
+        && data.winnerEmails is list && data.winnerEmails.size() == data.winnerIds.size() && data.winnerEmails[0] is string
+        && data.winnerTickets is list && data.winnerTickets.size() == data.winnerIds.size() && data.winnerTickets[0] is string
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCampaignConfig(data) {
+      return data.keys().hasAll([
+          'campaignTitle',
+          'prizeName',
+          'defaultWinnerCount',
+          'registrationOpen',
+          'youtubeChannelUrl',
+          'youtubeVideoUrl',
+          'facebookPageUrl',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'campaignTitle',
+          'prizeName',
+          'defaultWinnerCount',
+          'registrationOpen',
+          'youtubeChannelUrl',
+          'youtubeVideoUrl',
+          'facebookPageUrl',
+          'updatedAt'
+        ])
+        && data.campaignTitle is string && data.campaignTitle.size() >= 1 && data.campaignTitle.size() <= 120
+        && data.prizeName is string && data.prizeName.size() >= 1 && data.prizeName.size() <= 120
+        && data.defaultWinnerCount is int && data.defaultWinnerCount >= 1 && data.defaultWinnerCount <= 100
+        && data.registrationOpen is bool
+        && data.youtubeChannelUrl is string && data.youtubeChannelUrl.size() <= 300
+        && data.youtubeVideoUrl is string && data.youtubeVideoUrl.size() <= 300
+        && data.facebookPageUrl is string && data.facebookPageUrl.size() <= 300
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    match /entries/{entryId} {
+      allow get: if isAdmin() && isValidId(entryId);
+      allow list: if isAdmin();
+      allow create: if isValidId(entryId)
+        && isValidEntry(incoming())
+        && incoming().isWinner == false
+        && incoming().agreedTerms == true
+        && incoming().confirmedYouTubeSubscribe == true
+        && incoming().confirmedVideoShare == true
+        && incoming().confirmedFacebookLikeShare == true
+        && incoming().createdAt == request.time
+        && isRegistrationOpen();
+      allow update: if isAdmin()
+        && isValidId(entryId)
+        && isValidEntry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().firstName == existing().firstName
+        && incoming().lastName == existing().lastName
+        && incoming().email == existing().email
+        && incoming().ticketCode == existing().ticketCode
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isWinner']);
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    match /draws/{drawId} {
+      allow get: if isAdmin() && isValidId(drawId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(drawId)
+        && isValidDraw(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(drawId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if settingId == 'config' && isValidId(settingId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && settingId == 'config'
+        && isValidId(settingId)
+        && isValidCampaignConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && settingId == 'config'
+        && isValidId(settingId)
+        && isValidCampaignConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'campaignTitle',
+          'prizeName',
+          'defaultWinnerCount',
+          'registrationOpen',
+          'youtubeChannelUrl',
+          'youtubeVideoUrl',
+          'facebookPageUrl',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId)) && isValidId(adminId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+  }
+}
